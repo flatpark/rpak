@@ -30,6 +30,8 @@ Commands:
   clean      free the space flatpak leaves behind (see "rpak clean --help")
   doctor     show what to paste into a problem report, and what looks wrong
              (see "rpak doctor --help")
+  mise       list the apps that come with mise, run mise inside one, or
+             switch it off or on for one (see "rpak mise --help")
   completion print the completion script for bash, zsh or fish
              (see "rpak completion --help" for how to install it)
   patch      list, make or undo changes to installed apps (experimental,
@@ -171,6 +173,8 @@ func run(version string, selfUpdate bool, argv []string) int {
 		return doctorCommand(version, selfUpdate, argv[i+1:], os.Stdout, os.Stderr)
 	case "self-update":
 		return selfUpdateCommand(version, selfUpdate, argv[i+1:], os.Stdout, os.Stderr)
+	case "mise":
+		return miseCommand(argv[i+1:], os.Stdout, os.Stderr)
 	case "patch":
 		return patchCommand(version, argv[:i], argv[i+1:], os.Stdout, os.Stderr)
 	case "uninstall":

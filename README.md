@@ -53,6 +53,7 @@ rpak install flatpark com.google.Chrome
 rpak update
 rpak clean
 rpak doctor com.google.Chrome
+rpak mise ai.l0ng.openidea use -g node@24
 rpak patch --force-runtime com.example.App
 rpak uninstall com.example.App  # also asks whether to delete its data
 rpak list --app          # other commands run flatpak unchanged
@@ -188,6 +189,35 @@ User installation
   extra-data chrome.deb  https://dl.google.com/...  HTTP 200, 147.5 MB (pinned 147.5 MB)  (installed and remote commit)
 ...
 ```
+
+### mise
+
+IDEs and coding agents on FlatPark can come with
+[mise](https://flatpark.org/docs/users/mise/) (the shared extension
+`org.flatpark.Mise`), with which you install the tools you work with
+inside the app. Each app keeps its own, in `~/.var/app/APP`.
+
+```
+$ rpak mise
+App               mise  Tools       Size
+ai.l0ng.openidea  on    uv@0.13.13  39.4 MB
+$ rpak mise ai.l0ng.openidea use -g node@24
+$ rpak mise off ai.l0ng.openidea
+mise is off for ai.l0ng.openidea from its next start
+```
+
+- `rpak mise` lists the installed apps that come with mise: whether it is
+  on, the tools installed with it and the space they take.
+  `--user`, `--system` or `--installation=NAME` list one installation.
+- `rpak mise APP ARGS...` runs mise inside the app: `flatpak run
+  --command=mise APP ARGS...`. Options before `APP` go to flatpak run
+  (`--user`, `--branch=BRANCH`, ...); give those that take a value as
+  `--name=VALUE`.
+- `rpak mise off APP...` switches mise off for the apps: they run as if it
+  weren't there, and their tools stay installed. `rpak mise on APP...`
+  switches it back on. This is `flatpak override --user
+  --env=FLATPARK_MISE=off|on APP` (`--system` for the system's override);
+  restart the app for it to take effect.
 
 ### patch (experimental)
 
