@@ -16,7 +16,7 @@ test:
 
 lint:
 	$(GO) vet ./...
-	@out="$$($(GOFMT) -l cmd internal)"; \
+	@out="$$($(GOFMT) -l cmd internal patches)"; \
 	if [ -n "$$out" ]; then echo "gofmt -l reports:"; echo "$$out"; exit 1; fi
 
 build-amd64:
