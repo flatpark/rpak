@@ -59,7 +59,7 @@ const ForceRuntimeOption = "--force-runtime"
 const ExtraDataOption = "--extra-data"
 
 // Long options that take a value, from the GOptionEntry tables of flatpak
-// 1.18 (app/flatpak-builtins-{update,install}.c and user_entries in
+// 1.18 (app/flatpak-builtins-{update,install,uninstall}.c and user_entries in
 // app/flatpak-main.c). GLib accepts both --opt=value and --opt value.
 var valueOptions = map[string]map[string]bool{
 	"update": {
@@ -70,6 +70,7 @@ var valueOptions = map[string]map[string]bool{
 		"--arch": true, "--gpg-file": true, "--subpath": true,
 		"--sideload-repo": true, "--installation": true,
 	},
+	"uninstall": {"--arch": true, "--installation": true},
 }
 
 // Long options without a value, same sources plus global_entries.
@@ -87,6 +88,11 @@ var flagOptions = map[string]map[string]bool{
 		"--include-debug": true, "--bundle": true, "--from": true,
 		"--image": true, "--assumeyes": true, "--reinstall": true,
 		"--noninteractive": true, "--or-update": true,
+	},
+	"uninstall": {
+		"--keep-ref": true, "--no-related": true, "--force-remove": true,
+		"--runtime": true, "--app": true, "--all": true, "--unused": true,
+		"--delete-data": true, "--assumeyes": true, "--noninteractive": true,
 	},
 }
 
@@ -108,7 +114,8 @@ var skipOptions = map[string]bool{
 	"--help": true, // flatpak only prints the help
 }
 
-// Parse interprets argv (the arguments after "update"/"install").
+// Parse interprets argv (the arguments after "update"/"install"; for
+// "uninstall" rpak only uses the positionals, AssumeYes and Unknown).
 func Parse(command string, argv []string) Parsed {
 	p := Parsed{Command: command}
 	values, flags := valueOptions[command], flagOptions[command]

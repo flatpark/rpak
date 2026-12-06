@@ -54,8 +54,24 @@ rpak update
 rpak clean
 rpak doctor com.google.Chrome
 rpak patch --force-runtime com.example.App
+rpak uninstall com.example.App  # also asks whether to delete its data
 rpak list --app          # other commands run flatpak unchanged
 ```
+
+`rpak uninstall` is `flatpak uninstall`, except that deleting the app's
+data becomes a question, or an answer:
+
+- On a terminal, rpak adds `--delete-data`: once the app is uninstalled,
+  flatpak asks `Delete data for APP? [y/n]`, and `n` keeps `~/.var/app/APP`
+  and its permissions.
+- Given `--delete-data`, rpak takes it as the answer: flatpak still asks
+  whether to uninstall, and once it has, rpak deletes the data of the apps
+  named (`~/.var/app/APP`, the override and the portal permissions, as
+  `rpak clean --delete-data` does), unless an app is still installed in
+  another installation.
+
+With `-y`, `--noninteractive`, `--all`, `--unused`, runtimes only, or under
+sudo, the command runs as it is.
 
 ### install and update
 

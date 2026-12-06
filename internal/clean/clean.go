@@ -848,6 +848,10 @@ func childPath(dir, name string) (string, error) {
 // the target of the current symlink to make a valid ref; rpak takes any
 // app/ID/current as installed, so that it never calls the data of an
 // installed app left over.
+// Installed reports whether the app ID is installed in any of the
+// installations, as UninstalledAppData checks it.
+func Installed(id string, installations []string) bool { return installed(id, installations) }
+
 func installed(id string, installations []string) bool {
 	for _, inst := range installations {
 		if _, err := os.Lstat(filepath.Join(inst, "app", id, "current")); err == nil {

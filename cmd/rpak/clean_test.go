@@ -795,3 +795,59 @@ func TestCleanRemovedInUse(t *testing.T) {
 		t.Error("kept after the app quit")
 	}
 }
+
+// TestUninstallDeleteData: "rpak uninstall --delete-data" runs flatpak
+// without it and, once flatpak has uninstalled the apps, deletes their data
+// without asking; an app still installed keeps it, and so does every app
+// when flatpak fails.
+func TestUninstallDeleteData(t *testing.T) {
+	e := newEnv(t)
+	e.home = t.TempDir()
+	data := func(id string) string {
+		p := filepath.Join(e.home, ".var", "app", id, "data")
+		os.MkdirAll(p, 0o755)
+		os.WriteFile(filepath.Join(p, "f"), []byte("x"), 0o644)
+		return filepath.Dir(p)
+	}
+	gone, kept := data("org.example.Gone"), data("org.example.Kept")
+	os.MkdirAll(filepath.Join(e.base, "overrides"), 0o755)
+	override := filepath.Join(e.base, "overrides", "org.example.Gone")
+	os.WriteFile(override, []byte("[Context]\n"), 0o644)
+	os.MkdirAll(filepath.Join(e.sys, "app", "org.example.Kept", "current"), 0o755)
+
+	argv := []string{"uninstall", "--user", "--delete-data", "org.example.Gone", "org.example.Kept"}
+	e.write("uninstall-exit", "1")
+	if out := e.run(argv...); out.code != 1 {
+		t.Fatalf("exit %d, want flatpak's 1\n%s", out.code, out.stderr)
+	}
+	e.assertArgv([]string{"uninstall", "--user", "org.example.Gone", "org.example.Kept"})
+	for _, p := range []string{gone, kept, override} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("flatpak failed, but %s is gone", p)
+		}
+	}
+	if e.exists("permission-reset") {
+		t.Error("permissions reset though flatpak failed")
+	}
+
+	e.write("uninstall-exit", "0")
+	out := e.run(argv...)
+	if out.code != 0 {
+		t.Fatalf("exit %d\n%s", out.code, out.stderr)
+	}
+	for _, p := range []string{gone, override} {
+		if _, err := os.Stat(p); err == nil {
+			t.Errorf("%s not deleted", p)
+		}
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Errorf("data of the app still installed deleted: %v", err)
+	}
+	if got := e.read("permission-reset"); got != "permission-reset -- org.example.Gone\n" {
+		t.Errorf("permission-reset calls %q", got)
+	}
+	if !strings.Contains(out.stderr, "rpak: deleted the data of org.example.Gone (~/.var/app/org.example.Gone,") ||
+		!strings.Contains(out.stderr, "rpak: org.example.Kept is still installed, keeping its data") {
+		t.Errorf("stderr:\n%s", out.stderr)
+	}
+}
