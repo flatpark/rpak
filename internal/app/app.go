@@ -37,6 +37,9 @@ Commands:
   self-update
              replace rpak with its latest release
              (see "rpak self-update --help")
+  uninstall  run "flatpak uninstall ARGS..."; on a terminal flatpak then
+             asks for each app whether to delete its data too, and with
+             --delete-data it is deleted without asking (see below)
   *          any other command runs "flatpak COMMAND ARGS..." unchanged
 
 On a terminal and without -y, flatpak starts at once and asks while rpak
@@ -45,6 +48,15 @@ prefetches; a "yes" reaches it when the prefetch is done.
 After a successful install or update (without --no-deploy), rpak removes
 the copies of the extra-data installers that flatpak keeps in the
 repositories involved.
+
+"rpak uninstall APP..." on a terminal adds --delete-data, which makes
+flatpak ask "Delete data for APP? [y/n]" once the app is uninstalled; "n"
+keeps ~/.var/app/APP and the app's permissions. Given --delete-data, rpak
+takes that as the answer: flatpak still asks whether to uninstall, and
+once it has, rpak deletes the data of the apps named (~/.var/app/APP, the
+override and the portal permissions) unless an app is still installed
+elsewhere. Not with -y, --noninteractive, --all, --unused, or under sudo,
+where the command runs as it is.
 
 Experimental: install, update and patch take --force-runtime[=TARGET],
 which makes the apps run on a newer branch of their runtime than they were
@@ -161,6 +173,8 @@ func run(version string, selfUpdate bool, argv []string) int {
 		return selfUpdateCommand(version, selfUpdate, argv[i+1:], os.Stdout, os.Stderr)
 	case "patch":
 		return patchCommand(version, argv[:i], argv[i+1:], os.Stdout, os.Stderr)
+	case "uninstall":
+		return uninstallCommand(argv, i)
 	default:
 		return passthrough(argv)
 	}

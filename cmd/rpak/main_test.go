@@ -66,6 +66,8 @@ func TestMain(m *testing.M) {
 // $FAKE_DIR/complete-out and exits with $FAKE_DIR/complete-exit. As
 // permission-reset it appends its arguments to $FAKE_DIR/permission-reset,
 // a line per call, and fails if $FAKE_DIR/permission-reset-fail exists.
+// Other commands record their argv and exit 5 (uninstall: or with
+// $FAKE_DIR/uninstall-exit).
 const fakeFlatpak = `#!/bin/sh
 d="$FAKE_DIR"
 echo "$*" >> "$d/calls"
@@ -162,6 +164,7 @@ uninstall|list|clean|--version)
 	fi
 	printf '%s\0' "$@" > "$d/argv"
 	echo "fake flatpak $cmd"
+	[ "$cmd" = uninstall ] && [ -f "$d/uninstall-exit" ] && exit "$(cat "$d/uninstall-exit")"
 	exit 5 ;;
 *)
 	echo "fake flatpak: unexpected $*" >&2; exit 64 ;;

@@ -513,3 +513,23 @@ func TestInteractiveEndOfInput(t *testing.T) {
 		t.Errorf("flatpak read %q", got)
 	}
 }
+
+// TestUninstallAsksToDeleteData: on a terminal, uninstall gets
+// --delete-data, so that flatpak asks whether to delete each app's data;
+// not with -y, which answers every question.
+func TestUninstallAsksToDeleteData(t *testing.T) {
+	e := newEnv(t)
+	tm := newTerminal(t)
+	r := e.startOn(tm, nil, "uninstall", "--user", "com.example.One")
+	if code := r.wait(tm); code != 5 {
+		t.Fatalf("exit %d, want flatpak's 5\n%s", code, tm.output())
+	}
+	e.assertArgv([]string{"uninstall", "--delete-data", "--user", "com.example.One"})
+
+	os.Remove(filepath.Join(e.fake, "argv"))
+	r = e.startOn(tm, nil, "uninstall", "--user", "-y", "com.example.One")
+	if code := r.wait(tm); code != 5 {
+		t.Fatalf("-y: exit %d\n%s", code, tm.output())
+	}
+	e.assertArgv([]string{"uninstall", "--user", "-y", "com.example.One"})
+}
