@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/flatpark/rpak/internal/extradata"
+	"github.com/flatpark/rpak/patches"
 )
 
 // Methods of forcing, see the package comment.
@@ -81,9 +82,7 @@ func Dir(installation string) string { return filepath.Join(installation, "rpak"
 func RepoPath(installation string) string { return filepath.Join(Dir(installation), "local-repo") }
 
 // RecordsPath is the patches file.
-func RecordsPath(installation string) string {
-	return filepath.Join(Dir(installation), "patches.json")
-}
+func RecordsPath(installation string) string { return patches.Path(installation) }
 
 // HasRecords reports whether the patches file exists, without reading it:
 // the check that commands without --force-runtime make, so that they do

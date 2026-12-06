@@ -257,6 +257,12 @@ with `--extra-data` is checked by nobody but you. rpak says so every time
 it patches an app, and how to undo it. Only the user installation is
 supported.
 
+rpak keeps the patches in `<installation>/rpak/patches.json`
+(`~/.local/share/flatpak/rpak/patches.json`). Programs that show them,
+such as Parkland, read it with the Go package
+[`github.com/flatpark/rpak/patches`](patches/patches.go), whose format
+stays at version 1 as kinds of patch are added.
+
 #### --force-runtime
 
 Makes apps run on a newer branch of their runtime than the one they were
