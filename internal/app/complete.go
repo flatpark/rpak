@@ -228,6 +228,9 @@ func completeCommand(argv []string, stdout io.Writer) int {
 	case "doctor":
 		c.doctor(stdout, c.words[i+1:])
 		return 0
+	case "mise":
+		c.mise(stdout, c.words[i+1:])
+		return 0
 	case "patch":
 		c.patch(stdout, c.words[i+1:])
 		return 0
@@ -351,7 +354,7 @@ func (c *completion) flatpak(stdout io.Writer) int {
 }
 
 // ownCommands are the commands rpak adds to flatpak's.
-var ownCommands = []string{"clean", "completion", "doctor", "patch", "self-update"}
+var ownCommands = []string{"clean", "completion", "doctor", "mise", "patch", "self-update"}
 
 // commands completes the command name: flatpak's candidates (commands, or
 // global options for "-"), and rpak's own commands. If flatpak cannot be
@@ -562,6 +565,51 @@ func (c *completion) selfUpdate(stdout io.Writer, args []shellWord) {
 			if word, ok := c.completeWord(name + " "); ok {
 				fmt.Fprintln(stdout, word)
 			}
+		}
+	}
+}
+
+// mise completes "rpak mise": on, off and the apps that come with mise,
+// then, after on or off, more of those apps. After an app, the words are
+// mise's, which rpak leaves alone.
+func (c *completion) mise(stdout io.Writer, args []shellWord) {
+	emit := func(candidate string) {
+		if word, ok := c.completeWord(candidate); ok {
+			fmt.Fprintln(stdout, word)
+		}
+	}
+	switchCmd := len(args) > 0 && (args[0].text == "on" || args[0].text == "off")
+	given := map[string]bool{}
+	for j, w := range args {
+		if switchCmd && j == 0 {
+			continue
+		}
+		if !strings.HasPrefix(w.text, "-") {
+			if !switchCmd {
+				return // an app: mise's arguments follow
+			}
+			given[w.text] = true
+		}
+	}
+	if strings.HasPrefix(c.cur, "-") {
+		if strings.HasPrefix(c.cur, "--installation=") {
+			for _, id := range installationIDs() {
+				emit("--installation=" + id + " ")
+			}
+			return
+		}
+		for _, o := range []string{"--user ", "--system ", "--installation=", "--help "} {
+			emit(o)
+		}
+		return
+	}
+	if len(args) == 0 {
+		emit("on ")
+		emit("off ")
+	}
+	for _, a := range miseApps() {
+		if !given[a.ID] {
+			emit(a.ID + " ")
 		}
 	}
 }

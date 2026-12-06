@@ -50,7 +50,7 @@ func TestCompleteCommandNames(t *testing.T) {
 	e := newEnv(t)
 	e.write("complete-out", "install \nupdate \nlist \n")
 	out, code := e.complete(nil, "rpak ", "5", "")
-	if code != 0 || out != "install \nupdate \nlist \nclean \ncompletion \ndoctor \npatch \nself-update \n" {
+	if code != 0 || out != "install \nupdate \nlist \nclean \ncompletion \ndoctor \nmise \npatch \nself-update \n" {
 		t.Errorf("exit %d, output %q", code, out)
 	}
 	if got, want := e.completeArgv(), []string{"flatpak ", "8", ""}; !slices.Equal(got, want) {
@@ -79,7 +79,7 @@ func TestCompleteCommandNamesWithoutFlatpak(t *testing.T) {
 	e := newEnv(t)
 	for _, flatpak := range []string{filepath.Join(e.fake, "missing"), "false"} {
 		env := []string{"RPAK_FLATPAK=" + flatpak}
-		if out, code := e.complete(env, "rpak ", "5", ""); code != 0 || out != "install \nupdate \nclean \ncompletion \ndoctor \npatch \nself-update \n" {
+		if out, code := e.complete(env, "rpak ", "5", ""); code != 0 || out != "install \nupdate \nclean \ncompletion \ndoctor \nmise \npatch \nself-update \n" {
 			t.Errorf("%s: exit %d, output %q", flatpak, code, out)
 		}
 		if out, _ := e.complete(env, "rpak up", "7", "up"); out != "update \n" {
