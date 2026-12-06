@@ -38,7 +38,7 @@ It downloads the release for your architecture, checks it against the
 release's `SHA256SUMS` and replaces the binary where it is (behind a
 symlink, the file the symlink points to). It needs to write to that
 directory: for `/usr/local/bin`, run it with `sudo`. `rpak self-update
-v0.3.5` installs that release, also an older one; `-y` does not ask. A
+v0.4.0` installs that release, also an older one; `-y` does not ask. A
 development build (a version other than `vX.Y.Z`) is only replaced with
 `--force`. If a package manager or a tool manager such as mise installed
 rpak, update it with that. `rpak doctor` shows the latest release beside
