@@ -57,8 +57,9 @@ keeps ~/.var/app/APP and the app's permissions. Given --delete-data, rpak
 takes that as the answer: flatpak still asks whether to uninstall, and
 once it has, rpak deletes the data of the apps named (~/.var/app/APP, the
 override and the portal permissions) unless an app is still installed
-elsewhere. Not with -y, --noninteractive, --all, --unused, or under sudo,
-where the command runs as it is.
+elsewhere (with a partial name, such as "strata", flatpak asks instead).
+Not with -y, --noninteractive, --all, --unused, or under sudo, where the
+command runs as it is.
 
 Experimental: install, update and patch take --force-runtime[=TARGET],
 which makes the apps run on a newer branch of their runtime than they were

@@ -65,11 +65,14 @@ data becomes a question, or an answer:
 - On a terminal, rpak adds `--delete-data`: once the app is uninstalled,
   flatpak asks `Delete data for APP? [y/n]`, and `n` keeps `~/.var/app/APP`
   and its permissions.
+  This includes a partial name (`rpak uninstall strata`): flatpak asks
+  about the app it matched.
 - Given `--delete-data`, rpak takes it as the answer: flatpak still asks
   whether to uninstall, and once it has, rpak deletes the data of the apps
   named (`~/.var/app/APP`, the override and the portal permissions, as
   `rpak clean --delete-data` does), unless an app is still installed in
-  another installation.
+  another installation. With a partial name rpak cannot tell which app
+  that is, so the command runs as it is and flatpak asks.
 
 With `-y`, `--noninteractive`, `--all`, `--unused`, runtimes only, or under
 sudo, the command runs as it is.
