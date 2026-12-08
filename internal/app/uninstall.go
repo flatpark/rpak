@@ -35,7 +35,13 @@ func uninstallCommand(argv []string, i int) int {
 //   - Without it, on a terminal, it adds --delete-data, after which flatpak
 //     1.18 asks that question for each app named, once it is uninstalled
 //     (and not at all if the uninstall is declined or fails). Not for
-//     runtimes alone (--runtime, or only runtime/ refs).
+//     runtimes alone (--runtime, or only runtime/ refs). A partial name
+//     ("strata"), which flatpak matches against the installed refs on a
+//     terminal, counts as an app: flatpak asks about whatever it resolves
+//     to, so a partial name that turns out to be a runtime gets the
+//     question too.
+//   - With --delete-data and a partial name, rpak cannot know which apps
+//     will be uninstalled: argv is used unchanged, and flatpak asks.
 //
 // argv is used unchanged under sudo (whose home is not the user's, or not
 // clearly), when flatpak asks nothing (-y, --noninteractive), for --help,
@@ -62,12 +68,13 @@ func uninstallPlan(argv []string, i int, terminal, sudo bool) ([]string, []strin
 		}
 	}
 	var ids []string
+	partial := false
 	if !runtimeOpt {
-		ids = appIDs(parsed.Positionals)
+		ids, partial = appIDs(parsed.Positionals)
 	}
 
 	if deleteData {
-		if len(ids) == 0 {
+		if len(ids) == 0 || partial {
 			return argv, nil
 		}
 		out := append([]string{}, argv[:i+1]...)
@@ -82,7 +89,7 @@ func uninstallPlan(argv []string, i int, terminal, sudo bool) ([]string, []strin
 		}
 		return out, ids
 	}
-	if !terminal || len(ids) == 0 {
+	if !terminal || (len(ids) == 0 && !partial) {
 		return argv, nil
 	}
 	out := make([]string, 0, len(argv)+1)
@@ -92,23 +99,30 @@ func uninstallPlan(argv []string, i int, terminal, sudo bool) ([]string, []strin
 }
 
 // appIDs are the IDs of the apps among flatpak uninstall's REFs: app/ID/...,
-// or ID, ID//BRANCH, ID/ARCH/BRANCH; runtime/ refs and what is not an app
-// ID (the BRANCH of the old "NAME BRANCH" form) are left out.
-func appIDs(refs []string) []string {
-	var ids []string
+// or ID, ID//BRANCH, ID/ARCH/BRANCH; runtime/ refs are left out. partial
+// reports a REF without "/" or "." (flatpak_allow_fuzzy_matching), which
+// flatpak matches against the installed refs on a terminal, except the
+// BRANCH of the old "NAME BRANCH" form.
+func appIDs(refs []string) (ids []string, partial bool) {
 	seen := map[string]bool{}
-	for _, ref := range refs {
+	for j, ref := range refs {
 		if strings.HasPrefix(ref, "runtime/") {
 			continue
 		}
 		ref = strings.TrimPrefix(ref, "app/")
 		id, _, _ := strings.Cut(ref, "/")
-		if strings.Contains(id, ".") && !seen[id] {
+		if !strings.Contains(id, ".") {
+			if !strings.Contains(ref, "/") && !(len(refs) == 2 && j == 1 && strings.Contains(refs[0], ".")) {
+				partial = true
+			}
+			continue
+		}
+		if !seen[id] {
 			seen[id] = true
 			ids = append(ids, id)
 		}
 	}
-	return ids
+	return ids, partial
 }
 
 // uninstallDeletingData runs flatpak uninstall (argv, rpak's command line

@@ -19,6 +19,8 @@ func TestUninstallPlan(t *testing.T) {
 		{[]string{"-v", "uninstall", "--user", "a.B", "c.D"}, 1, true, false, []string{"-v", "uninstall", "--delete-data", "--user", "a.B", "c.D"}, nil},
 		{[]string{"uninstall", "--arch", "x86_64", "a.B"}, 0, true, false, []string{"uninstall", "--delete-data", "--arch", "x86_64", "a.B"}, nil},
 		{[]string{"uninstall", "a.B", "runtime/org.x.Platform/x86_64/1"}, 0, true, false, []string{"uninstall", "--delete-data", "a.B", "runtime/org.x.Platform/x86_64/1"}, nil},
+		{[]string{"uninstall", "strata"}, 0, true, false, []string{"uninstall", "--delete-data", "strata"}, nil},
+		{[]string{"uninstall", "a.B", "strata", "beta"}, 0, true, false, []string{"uninstall", "--delete-data", "a.B", "strata", "beta"}, nil},
 		// an answer: --delete-data taken out, rpak deletes
 		{[]string{"uninstall", "--delete-data", "a.B"}, 0, true, false, []string{"uninstall", "a.B"}, []string{"a.B"}},
 		{[]string{"uninstall", "a.B", "--delete-data"}, 0, false, false, []string{"uninstall", "a.B"}, []string{"a.B"}},
@@ -27,6 +29,10 @@ func TestUninstallPlan(t *testing.T) {
 		{[]string{"uninstall", "--delete-data", "a.B", "stable"}, 0, true, false, []string{"uninstall", "a.B", "stable"}, []string{"a.B"}},
 		{[]string{"uninstall", "--delete-data", "--", "a.B", "--delete-data"}, 0, true, false, []string{"uninstall", "--", "a.B", "--delete-data"}, []string{"a.B"}},
 		// unchanged
+		{[]string{"uninstall", "--delete-data", "strata"}, 0, true, false, nil, nil},
+		{[]string{"uninstall", "--delete-data", "a.B", "strata", "c.D"}, 0, true, false, nil, nil},
+		{[]string{"uninstall", "--delete-data", "a.B", "beta"}, 0, true, false, []string{"uninstall", "a.B", "beta"}, []string{"a.B"}},
+		{[]string{"uninstall", "strata"}, 0, false, false, nil, nil},
 		{[]string{"uninstall", "a.B"}, 0, false, false, nil, nil},
 		{[]string{"uninstall", "a.B"}, 0, true, true, nil, nil},
 		{[]string{"uninstall", "--delete-data", "a.B"}, 0, true, true, nil, nil},
