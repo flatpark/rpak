@@ -56,8 +56,14 @@ rpak doctor com.google.Chrome
 rpak mise ai.l0ng.openidea use -g node@24
 rpak patch --force-runtime com.example.App
 rpak uninstall com.example.App  # also asks whether to delete its data
+rpak remotes             # all remotes, disabled ones too
 rpak list --app          # other commands run flatpak unchanged
 ```
+
+`rpak remotes` is `flatpak remotes --show-disabled`: it also lists the
+disabled remotes, `disabled` among their options. Flatpak counts as
+disabled a remote without a URL, such as the origin remote it adds for an
+app installed from a `.flatpak` bundle, which `flatpak remotes` leaves out.
 
 `rpak uninstall` is `flatpak uninstall`, except that deleting the app's
 data becomes a question, or an answer:
