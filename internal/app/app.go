@@ -126,6 +126,19 @@ func passthrough(argv []string) int {
 	return 127
 }
 
+// remotesArgv is flatpak remotes with --show-disabled, so that it lists
+// every remote: flatpak leaves out disabled ones, and counts as disabled
+// a remote without a URL, such as the origin it adds for an app installed
+// from a bundle; those show "disabled" among their options.
+func remotesArgv(argv []string, i int) []string {
+	for _, a := range argv[i+1:] {
+		if a == "--show-disabled" {
+			return argv
+		}
+	}
+	return append(append(argv[:i+1:i+1], "--show-disabled"), argv[i+1:]...)
+}
+
 // queryTimeout bounds each flatpak query command run while planning.
 const queryTimeout = 2 * time.Minute
 
@@ -180,6 +193,8 @@ func run(version string, selfUpdate bool, argv []string) int {
 		return patchCommand(version, argv[:i], argv[i+1:], os.Stdout, os.Stderr)
 	case "uninstall":
 		return uninstallCommand(argv, i)
+	case "remotes", "remote-list":
+		return passthrough(remotesArgv(argv, i))
 	default:
 		return passthrough(argv)
 	}

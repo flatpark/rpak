@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"reflect"
 	"testing"
 )
 
@@ -36,5 +37,22 @@ func TestIsTerminal(t *testing.T) {
 	// A character device, but not a terminal.
 	if isTerminal(devNull) {
 		t.Error("/dev/null is reported as a terminal")
+	}
+}
+
+func TestRemotesArgv(t *testing.T) {
+	for _, c := range []struct{ in, want []string }{
+		{[]string{"remotes"}, []string{"remotes", "--show-disabled"}},
+		{[]string{"-v", "remotes", "-d"}, []string{"-v", "remotes", "--show-disabled", "-d"}},
+		{[]string{"remote-list", "--user"}, []string{"remote-list", "--show-disabled", "--user"}},
+		{[]string{"remotes", "--show-disabled"}, []string{"remotes", "--show-disabled"}},
+	} {
+		i := 0
+		for leadingGlobal(c.in[i]) {
+			i++
+		}
+		if got := remotesArgv(c.in, i); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("remotesArgv(%q) = %q, want %q", c.in, got, c.want)
+		}
 	}
 }
