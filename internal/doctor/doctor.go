@@ -4,7 +4,8 @@
 // only; what they mean is for whoever reads the report to judge, by the
 // rules in FlatPark's documentation, which change more often than rpak.
 // It only reads: it takes no locks, writes no files and runs nothing but
-// flatpak's query commands.
+// flatpak's query commands and the --version of bwrap, the D-Bus proxy and
+// the portal programs known to answer it.
 //
 // Everything it depends on is in Config, so that each part can be tested
 // on its own. What cannot be collected is reported as such, and only
@@ -57,7 +58,10 @@ type Config struct {
 	// Runner runs it. Runner is not used if Flatpak turns out to be rpak.
 	Flatpak string
 	Runner  plan.Runner
-	Client  *http.Client
+	// Exec runs another program (bwrap --version) and returns its standard
+	// output; nil runs none.
+	Exec   func(ctx context.Context, path string, args ...string) ([]byte, error)
+	Client *http.Client
 	// Proxy is http.ProxyFromEnvironment, or what stands for it in tests.
 	Proxy     func(*http.Request) (*url.URL, error)
 	LookupEnv func(string) (string, bool)
@@ -114,6 +118,7 @@ func NewConfig(version string, selfUpdate bool, flatpak string, apps []string) C
 		Executable:     exe,
 		Flatpak:        flatpak,
 		Runner:         plan.ExecRunner{Path: flatpak, Timeout: FlatpakTimeout},
+		Exec:           execVersion,
 		Client:         prefetch.NewHTTPClient(),
 		Proxy:          http.ProxyFromEnvironment,
 		LookupEnv:      os.LookupEnv,

@@ -168,7 +168,8 @@ rpak doctor [APP_ID]...
 
 Collects what is needed to look into a problem: rpak, flatpak, the
 distribution and kernel, the environment variables that matter, user
-namespaces, portals, graphics cards and GL extensions, every installation
+namespaces, the versions of bwrap, the D-Bus proxy and the running portals,
+graphics cards and GL extensions, every installation
 with its remotes, locks, free space, end-of-life refs and overrides, the
 extra-data directory, and how the remotes answer. With app ids, also where
 each app is installed, its runtime, permissions and overrides, and how the
@@ -179,8 +180,9 @@ for an app that is not installed, for the remotes that have it.
 doctor reports facts and measurements, and judges none of them: what they
 mean is for the maintainers to read. It exits with 0 once it has collected
 the report. It only reads: it changes no files, takes no locks and runs
-only flatpak's query commands, none at all if the flatpak it finds is rpak
-itself. It needs the network and takes a few seconds.
+only flatpak's query commands (none at all if the flatpak it finds is rpak
+itself) and `--version` of bwrap, the D-Bus proxy and the portal programs
+known to answer it. It needs the network and takes a few seconds.
 
 When you report a problem, paste the whole output into the issue. Home
 directories and user names are replaced, passwords in proxy URLs hidden,
