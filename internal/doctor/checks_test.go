@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -543,5 +545,101 @@ func TestEOL(t *testing.T) {
 	many = append(many, listEntry{"org.example.R0/i386/1", "runtime,eol=old"})
 	if got := eolItems(run(many, nil, "", nil)); !reflect.DeepEqual(got, []string{"end-of-life: org.example.R0//1, org.example.R1//1, org.example.R2//1, org.example.R3//1, org.example.R4//1, org.example.R5//1, org.example.R6//1, org.example.R7//1, and 3 more"}) {
 		t.Errorf("many:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestHelpers(t *testing.T) {
+	root := t.TempDir()
+	exe := func(p string) {
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755)
+	}
+	// flatpak with its own bwrap in libexec; the D-Bus proxy from PATH.
+	prefix := filepath.Join(root, "prefix")
+	exe(filepath.Join(prefix, "bin/flatpak"))
+	exe(filepath.Join(prefix, "libexec/flatpak-bwrap"))
+	exe(filepath.Join(root, "usr/bin/xdg-dbus-proxy"))
+	// Portals running: the frontend, a backend known to answer --version
+	// and one that is not run.
+	proc := filepath.Join(root, "proc")
+	add := func(pid, argv0 string) {
+		dir := filepath.Join(proc, pid)
+		os.MkdirAll(dir, 0o755)
+		os.WriteFile(filepath.Join(dir, "comm"), []byte("xdg-desktop-por\n"), 0o644)
+		os.WriteFile(filepath.Join(dir, "cmdline"), []byte(argv0+"\x00"), 0o644)
+	}
+	add("10", "/usr/libexec/xdg-desktop-portal")
+	add("11", "/usr/libexec/xdg-desktop-portal-kde")
+	add("12", "/usr/libexec/xdg-desktop-portal-wlr")
+
+	var ran []string
+	var mu sync.Mutex
+	versions := map[string]string{
+		filepath.Join(prefix, "libexec/flatpak-bwrap"):            "bubblewrap 0.11.0\n",
+		filepath.Join(root, "usr/bin/xdg-dbus-proxy"):             "xdg-dbus-proxy 0.1.5\n",
+		filepath.Join(root, "usr/libexec/xdg-desktop-portal"):     "xdg-desktop-portal 1.18.4\n",
+		filepath.Join(root, "usr/libexec/xdg-desktop-portal-kde"): "xdg-desktop-portal-kde 6.5.4\n",
+	}
+	env := map[string]string{"PATH": "/usr/local/bin:/usr/bin:relative"}
+	d := &doctor{ctx: context.Background(), cfg: Config{
+		Root:    root,
+		Uid:     os.Getuid(),
+		Flatpak: filepath.Join(prefix, "bin/flatpak"),
+		LookupEnv: func(k string) (string, bool) {
+			v, ok := env[k]
+			return v, ok
+		},
+		Exec: func(_ context.Context, path string, args ...string) ([]byte, error) {
+			mu.Lock()
+			ran = append(ran, path)
+			mu.Unlock()
+			if v, ok := versions[path]; ok {
+				return []byte(v), nil
+			}
+			return nil, errors.New("exit status 1")
+		},
+	}}
+	var got []string
+	for _, it := range d.systemSection(d.systemInfo(), nil).Items {
+		for _, p := range []string{"bwrap:", "D-Bus proxy:", "portal:", "portal backend:"} {
+			if strings.HasPrefix(it.Text, p) {
+				got = append(got, it.Text)
+			}
+		}
+	}
+	want := []string{
+		"bwrap: bubblewrap 0.11.0  " + filepath.Join(prefix, "libexec/flatpak-bwrap"),
+		"D-Bus proxy: xdg-dbus-proxy 0.1.5  /usr/bin/xdg-dbus-proxy",
+		"portal: xdg-desktop-portal 1.18.4  /usr/libexec/xdg-desktop-portal",
+		"portal backend: xdg-desktop-portal-kde 6.5.4  /usr/libexec/xdg-desktop-portal-kde",
+		"portal backend: /usr/libexec/xdg-desktop-portal-wlr  (version not read)",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("helpers:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// The unknown backend is never run.
+	for _, p := range ran {
+		if strings.HasSuffix(p, "-wlr") {
+			t.Errorf("ran %s", p)
+		}
+	}
+
+	// The environment variable wins; nothing found is said; no Exec runs
+	// nothing.
+	env = map[string]string{"FLATPAK_BWRAP": "/opt/bwrap", "PATH": "/nowhere"}
+	d.cfg.Flatpak = ""
+	d.cfg.Exec = nil
+	got = nil
+	for _, h := range d.helpers(nil) {
+		s := &builder{}
+		d.helperItems(s, []helperInfo{h})
+		got = append(got, s.items[0].Text)
+	}
+	want = []string{
+		"bwrap: /opt/bwrap  (version not read)  (from FLATPAK_BWRAP)",
+		"D-Bus proxy: xdg-dbus-proxy not found beside flatpak or in PATH",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("env/none:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

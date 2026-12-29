@@ -23,9 +23,12 @@ type systemInfo struct {
 	portals []string
 	// portalFiles are the portal definitions and configuration files.
 	portalFiles []portalFile
-	nvidia      string // driver version, "" without the NVIDIA driver
-	nvidiaErr   error  // reading /proc/driver/nvidia/version
-	gpus        []GPU
+	// helpers are bwrap, the D-Bus proxy and the portal programs, with
+	// their versions.
+	helpers   []helperInfo
+	nvidia    string // driver version, "" without the NVIDIA driver
+	nvidiaErr error  // reading /proc/driver/nvidia/version
+	gpus      []GPU
 }
 
 type portalFile struct {
@@ -47,7 +50,9 @@ func (d *doctor) systemInfo() systemInfo {
 			s.userns = append(s.userns, sysctl{strings.ReplaceAll(name, "/", "."), strings.TrimSpace(string(v))})
 		}
 	}
-	s.portals = PortalProcesses(d.path("/proc"), d.cfg.Uid)
+	programs := PortalPrograms(d.path("/proc"), d.cfg.Uid)
+	s.portals = sortedKeys(programs)
+	s.helpers = d.helpers(programs)
 	s.portalFiles = d.portalFiles()
 	if v, err := os.ReadFile(d.path("/proc/driver/nvidia/version")); err == nil {
 		s.nvidia = NvidiaVersion(string(v))
@@ -113,15 +118,21 @@ func GPUs(drm string) []GPU {
 }
 
 // PortalProcesses returns the names of the xdg-desktop-portal processes
-// (the frontend and its backends) that uid runs, sorted. comm is cut to 15
-// characters ("xdg-desktop-por"), so for those the name is taken from the
-// command line.
+// (the frontend and its backends) that uid runs, sorted.
 func PortalProcesses(proc string, uid int) []string {
+	return sortedKeys(PortalPrograms(proc, uid))
+}
+
+// PortalPrograms maps the names of the xdg-desktop-portal processes that
+// uid runs to the program each runs. comm is cut to 15 characters
+// ("xdg-desktop-por"), so the name is taken from the command line; the
+// program is the command line's own path, or what /proc/PID/exe links to.
+func PortalPrograms(proc string, uid int) map[string]string {
 	entries, err := os.ReadDir(proc)
 	if err != nil {
 		return nil
 	}
-	seen := map[string]bool{}
+	var out map[string]string
 	for _, e := range entries {
 		if _, err := strconv.Atoi(e.Name()); err != nil {
 			continue
@@ -144,13 +155,27 @@ func PortalProcesses(proc string, uid int) []string {
 		}
 		argv0, _, _ := bytes.Cut(cmdline, []byte{0})
 		name := filepath.Base(string(argv0))
-		if strings.HasPrefix(name, "xdg-desktop-portal") {
-			seen[name] = true
+		if !strings.HasPrefix(name, "xdg-desktop-portal") {
+			continue
+		}
+		program := string(argv0)
+		if !filepath.IsAbs(program) {
+			program, _ = os.Readlink(filepath.Join(dir, "exe"))
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		if out[name] == "" {
+			out[name] = program
 		}
 	}
+	return out
+}
+
+func sortedKeys(m map[string]string) []string {
 	var out []string
-	for name := range seen {
-		out = append(out, name)
+	for k := range m {
+		out = append(out, k)
 	}
 	sort.Strings(out)
 	return out
@@ -300,6 +325,7 @@ func (d *doctor) systemSection(sys systemInfo, insts []*instInfo) Section {
 	} else {
 		s.add("xdg-desktop-portal: not running; backends running: %s", running)
 	}
+	d.helperItems(s, sys.helpers)
 	for _, f := range sys.portalFiles {
 		it := s.add("%s", f.path)
 		if f.content != "" {
