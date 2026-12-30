@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/flatpark/rpak/internal/args"
+	"github.com/flatpark/rpak/internal/installation"
 	"github.com/flatpark/rpak/internal/metadata"
 	"github.com/flatpark/rpak/internal/plan"
 	"github.com/flatpark/rpak/internal/prefetch"
@@ -259,6 +260,15 @@ func runFlatpakWith(version, kind string, argv []string, i int, offer bool) flat
 		return flatpakRun{patch: prep.patch}
 	}
 
+	// The apps installed before flatpak runs, to find those it replaced at
+	// their end-of-life afterwards (rebase.go).
+	var rebaseInsts []installation.Installation
+	var before appSnapshot
+	if prep.runFlatpak && prep.parsed.SkipReason != "--help" && !prep.parsed.NoDeploy {
+		rebaseInsts = rebaseInstallations(prep.parsed)
+		before = snapshotApps(rebaseInsts)
+	}
+
 	cmd := exec.Command(flatpak, argv...)
 	// flatpak prints argv[0] in its usage ("Usage: flatpak install ...");
 	// give it the name, as passthrough does, not the path.
@@ -322,6 +332,9 @@ func runFlatpakWith(version, kind string, argv []string, i int, offer bool) flat
 		}
 	}
 	prep.unlock()
+	if code == 0 && before != nil {
+		migrateOverrides(rebaseInsts, before, os.Stderr)
+	}
 	// flatpak has just written the installers into the commits it pulled.
 	// After --no-deploy they are what a later --no-pull deploy installs.
 	if code == 0 && prep.parsed.SkipReason != "--help" && !prep.parsed.NoDeploy {
