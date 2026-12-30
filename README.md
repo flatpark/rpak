@@ -101,6 +101,23 @@ flatpak. A failed download is retried 4 times, after 2, 4, 8 and 16
 seconds (a dead link, HTTP 4xx, is not), and never stops the install:
 flatpak then downloads that file itself.
 
+#### An app renamed at its end-of-life
+
+When an app reaches its end-of-life in favour of a new ID, flatpak asks
+`Replace? [Y/n]`, installs the new app and removes the old one. It moves
+`~/.var/app/OLD` the first time the new app runs, but leaves the
+override (the permissions you changed with `flatpak override` or
+Flatseal) behind. After the update rpak moves it to the new ID and says
+so:
+
+```
+rpak: moved the override of com.example.Old to com.example.New, which replaced it
+```
+
+If the new ID already has an override, rpak leaves both for you to merge.
+For a system installation without write access it prints the `sudo mv`
+to run.
+
 #### A file replaced upstream
 
 Some vendors rebuild a release under the same download link. The app's

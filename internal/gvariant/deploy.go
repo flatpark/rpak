@@ -114,6 +114,45 @@ func (d *DeployData) String(key string) (string, bool) {
 	return value, ok
 }
 
+// Strings returns the value of a string array entry (as) of the metadata,
+// the last one if the key is there more than once, such as the
+// "previous-ids" flatpak_dir_new_deploy_data() writes for an app that
+// replaced others at their end-of-life.
+func (d *DeployData) Strings(key string) ([]string, bool) {
+	var value []string
+	ok := false
+	for _, e := range d.Metadata {
+		if e.Key != key || e.Type != "as" {
+			continue
+		}
+		v, err := Value{Type: "{sv}", Data: e.Raw}.Members()
+		if err != nil {
+			continue
+		}
+		inner, err := v[1].Variant()
+		if err != nil {
+			continue
+		}
+		elements, err := inner.Elements()
+		if err != nil {
+			continue
+		}
+		strs := make([]string, 0, len(elements))
+		for _, el := range elements {
+			s, err := el.String()
+			if err != nil {
+				strs = nil
+				break
+			}
+			strs = append(strs, s)
+		}
+		if strs != nil {
+			value, ok = strs, true
+		}
+	}
+	return value, ok
+}
+
 // SetString replaces the value of every entry with key by a string. It
 // reports whether there was such an entry; a missing key is not added.
 func (d *DeployData) SetString(key, value string) bool {

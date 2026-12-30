@@ -70,3 +70,22 @@ func TestDeployDataRefusesGarbage(t *testing.T) {
 		}
 	}
 }
+
+// TestDeployDataPreviousIDs reads the deploy file of an app that replaced
+// another at its end-of-life (a real one, flatpak 1.18).
+func TestDeployDataPreviousIDs(t *testing.T) {
+	d, err := ParseDeployData(read(t, "previous-ids.deploy"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, ok := d.Strings("previous-ids")
+	if !ok || len(ids) != 1 || ids[0] != "com.rokartur.rscode" {
+		t.Errorf("previous-ids %q %v", ids, ok)
+	}
+	if _, ok := d.Strings("runtime"); ok {
+		t.Error("runtime read as a string array")
+	}
+	if _, ok := d.Strings("missing"); ok {
+		t.Error("missing key found")
+	}
+}

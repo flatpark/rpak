@@ -367,6 +367,40 @@ rpak clean --user | tee /tmp/clean.log
 ! grep -q "still in use" /tmp/clean.log || fail "still listed as in use after it quit"
 pass "once v1 quit, rpak clean removed it"
 
+step "end-of-life rebase: rpak update moves the override to the new ID"
+# flatpak replaces an app that reached its end-of-life in favour of another
+# ID (end-of-life-rebase) and moves its ~/.var/app the first time the new
+# one runs, but leaves the override behind; rpak moves it.
+eol_app() { # id
+	local dir=/tmp/eol-$1
+	mkdir -p "$dir/files/bin" "$dir/export"
+	printf '[Application]\nname=%s\nruntime=%s/%s/%s\ncommand=true\n' "$1" "$RUNTIME" "$arch" "$RUNTIME_BRANCH" > "$dir/metadata"
+	flatpak build-export /tmp/repo "$dir" stable >/dev/null
+}
+eol_old=org.rpak.test.Old eol_new=org.rpak.test.New
+overrides=$FLATPAK_USER_DIR/overrides
+eol_app "$eol_old"
+flatpak install --user -y --noninteractive e2e "$eol_old" >/dev/null
+flatpak override --user --env=RPAK_E2E=kept "$eol_old"
+eol_app "$eol_new"
+flatpak build-commit-from --end-of-life-rebase="$eol_old=$eol_new" \
+	--src-ref="app/$eol_old/$arch/stable" /tmp/repo "app/$eol_old/$arch/stable" >/dev/null
+rpak update --user -y "$eol_old" > /tmp/eol.log 2>&1 || { cat /tmp/eol.log; fail "rpak update of the end-of-life app"; }
+cat /tmp/eol.log
+# Not flatpak info: trixie's flatpak 1.16 aborts on an assertion after
+# printing the info of the new app.
+flatpak list --user --app --columns=application > /tmp/eol-apps
+grep -qx "$eol_new" /tmp/eol-apps || fail "$eol_new not installed"
+! grep -qx "$eol_old" /tmp/eol-apps || fail "$eol_old still installed"
+grep -qx "RPAK_E2E=kept" "$overrides/$eol_new" || fail "the override did not move: $(ls "$overrides")"
+[ ! -e "$overrides/$eol_old" ] || fail "the override of $eol_old is left"
+grep -qx "rpak: moved the override of $eol_old to $eol_new, which replaced it" /tmp/eol.log || fail "no message for the move"
+rpak update --user -y "$eol_new" > /tmp/eol.log 2>&1 || { cat /tmp/eol.log; fail "rpak update after the rebase"; }
+! grep -q "override" /tmp/eol.log || fail "the next update spoke of the override again"
+pass "the override of $eol_old moved to $eol_new once, with a message"
+flatpak uninstall --user -y --noninteractive "$eol_new" >/dev/null
+rm -f "$overrides/$eol_new"
+
 step "rpak doctor"
 # A redaction point: a global override naming a path in $HOME, which
 # doctor prints as ~/... (the user is root here, whose name is left as is).
